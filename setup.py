@@ -21,7 +21,10 @@ requirements = [
     "loguru>=0.5.1",
     "websocket-client>=0.58.0",
     "pandas>=1.2.4",
-    "pyjwt==2.3.0",
+    # MeruCapitals fork: upstream pins pyjwt==2.3.0 exactly; relaxed because
+    # the single jwt.decode call in this SDK passes verify_signature=False
+    # and works on any pyjwt 2.x. See README "MeruCapitals fork notice".
+    "pyjwt>=2.3.0",
 ]
 
 setup_requirements = []

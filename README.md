@@ -1,3 +1,59 @@
+# MeruCapitals fork notice
+
+Fork of [5paisa/py5paisa](https://github.com/5paisa/py5paisa) maintained by
+MeruCapitals. Sole divergence from upstream: `setup.py` relaxes the
+`pyjwt==2.3.0` exact pin to `pyjwt>=2.3.0`.
+
+**Why:** the upstream exact pin forces a cascade of downgrades on many
+modern packages that depend on a newer pyjwt (`mcp`, `dash 4.x`,
+`pydantic-ai`, etc.) — see the rationale section below.
+
+**Base:** upstream tag `v0.7.19-pre-alpha`.
+
+## py5paisa / PyJWT compatibility (verified 2026-06-26)
+
+- **py5paisa 0.7.19 + PyJWT 2.13.0 (latest) — safe.** Works across all call
+  surfaces: `login`, `holdings`, `positions`, `margin`, `fetch_ledger`,
+  `tax_report`. Pip will warn that py5paisa 0.7.19 requires `pyjwt==2.3.0` —
+  the pin is overly conservative; the warning is safe to ignore.
+- **py5paisa >= 0.7.21.2 — breaks `tax_report`** with a reproducible
+  read-timeout. `login`, `holdings`, `margin`, and `fetch_ledger` all keep
+  working, so a smoke test that skips `tax_report` will miss the regression.
+  Any wrapper that treats `tax_report` as optional via `try / except` will
+  degrade silently in logs.
+- **Suspected cause:** py5paisa 0.7.21.x added `httpx` as a dependency and
+  likely migrated the `tax_report` endpoint to it with a too-short default
+  timeout. Not root-caused inside the library.
+- **Bisect setup:** swapping only the py5paisa version on a real-account
+  payload heavy enough to surface the bug (~35 holdings) flipped a working
+  `tax_report` response (~5s) into a hard timeout regardless of PyJWT version.
+
+## Why the upstream `pyjwt==2.3.0` pin is a problem
+
+pyjwt 2.3.0 is from December 2021. It carries unfixed CVE-2022-29217
+(algorithm-confusion in `jwt.decode`; mitigated in 2.4.0), and more
+practically, many modern Python packages require pyjwt ≥ 2.10.1 — for
+example `mcp`, which is transitively pulled in by `dash 4.x`, the
+`pydantic-ai` meta-package, and the `[jwt]` extra of `redis-py 8`. Resolving
+against the upstream exact pin therefore forces either a cascade of
+downgrades (dash 3.x, no MCP-based tooling, etc.) or silent regression of
+py5paisa itself to a much older version (0.7.12) that lacks `fetch_ledger`
+and `tax_report` — methods our holdings-dump cron depends on.
+
+This fork breaks the deadlock so a single dependency closure can carry
+py5paisa 0.7.19 alongside modern pyjwt-dependent packages.
+
+## Action
+
+- **Safe in any env:** install pyjwt 2.13.0 (or any 2.x) alongside py5paisa
+  0.7.19 from this fork.
+- **Do NOT** upgrade py5paisa past 0.7.19 without re-testing `tax_report`
+  explicitly.
+- We'd happily deprecate this fork once upstream both relaxes the pyjwt pin
+  AND ships a 0.7.22+ that fixes the `tax_report` regression.
+
+---
+
 # 5paisa Python SDK
 
 Python SDK for 5paisa APIs natively written in VB .NET
